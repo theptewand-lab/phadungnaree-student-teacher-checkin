@@ -17,10 +17,10 @@ async function load() {
     if (mine !== seq) return;
     data = d; sessionStorage.setItem('code', code);
     $('login').hidden = true; $('app').hidden = false;
-    const keep = $('inst').value, list = [...new Set(d.rows.map(r => r.inst))].sort((a, b) => a.localeCompare(b, 'th'));
+    const keep = $('inst').value, list = [...new Set(d.rows.map(r => r.inst))];
     $('inst').replaceChildren(new Option('ทุกสถาบัน', ''), ...list.map(x => new Option(x, x)));
     if (list.includes(keep)) $('inst').value = keep;
-    draw(); loadPhotos(date, mine);
+    showState(); draw(); loadPhotos(date, mine);
   } catch (e) {
     if (mine !== seq) return;
     if ($('app').hidden || e.message.includes('รหัสครู')) {
@@ -35,36 +35,127 @@ function shot(r, key, name) {
   const box = el('div', 'shot'), s = r[key];
   if (!s) { box.textContent = name + ' –'; return box; }
   const b = el('button'), img = el('img');
-  b.type = 'button'; b.setAttribute('aria-label', 'ดูรูป' + name + ' ' + r.name);
+  b.type = 'button'; b.setAttribute('aria-label', 'ดูหรือแก้ไขเวลา' + name + ' ' + r.name);
   img.alt = ''; img.dataset.id = s.photo; img.hidden = !cache[s.photo]; if (cache[s.photo]) img.src = cache[s.photo];
   b.onclick = () => {
-    if (!cache[s.photo]) return;
-    $('big').querySelector('img').src = cache[s.photo];
-    $('big').querySelector('p').textContent = `${r.name} · ${name} ${s.time} น.`;
-    $('big').showModal();
+    openEdit(r, key);
   };
   b.append(img); box.append(b, `${name} ${s.time}`);
+  if (s.edited) box.append(el('small', '', 'ครูแก้ไข'));
+  if (s.early) box.append(el('em', '', 'ก่อนเวลา'));
   return box;
+}
+
+/* ---------- ตั้งค่าเปิดปิด ---------- */
+let dates = [];
+const setForm = $('setForm').elements;
+const thai = d => new Intl.DateTimeFormat('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(d));
+function showState() {
+  const s = data.settings, today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
+  const next = s.dates.filter(d => d >= today);
+  $('state').textContent = !s.enabled ? 'ระบบปิดอยู่ นักศึกษาลงเวลาไม่ได้'
+    : !next.length ? 'ไม่มีวันเปิดที่จะถึง นักศึกษาลงเวลาไม่ได้'
+    : `เปิด${s.allowOut ? '' : 'เฉพาะเวลามา'} ${s.open}–${s.close} น. วันที่ ${next.slice(0, 4).map(thai).join(', ')}${next.length > 4 ? ` และอีก ${next.length - 4} วัน` : ''}`;
+}
+function drawDates() {
+  $('dates').replaceChildren(...dates.map(d => {
+    const li = el('li', '', thai(d)), b = el('button', 'link danger', 'ลบ');
+    b.type = 'button'; b.setAttribute('aria-label', 'ลบวันที่ ' + thai(d));
+    b.onclick = () => { dates = dates.filter(x => x !== d); drawDates(); };
+    li.append(b); return li;
+  }));
+  if (!dates.length) $('dates').append(el('li', '', 'ยังไม่มีวันที่เปิด'));
+}
+function addDate() {
+  const d = $('newDate').value;
+  if (d && !dates.includes(d)) dates = [...dates, d].sort();
+  $('newDate').value = ''; drawDates();
+}
+$('addDate').onclick = addDate;
+$('openSet').onclick = () => {
+  const s = data && data.settings;
+  if (!s) return;
+  setForm.enabled.checked = s.enabled; setForm.allowOut.checked = s.allowOut; setForm.open.value = s.open; setForm.close.value = s.close;
+  dates = [...s.dates]; drawDates(); $('set').querySelector('.msg').textContent = '';
+  $('set').showModal();
+};
+$('setClose').onclick = () => $('set').close();
+$('setForm').onsubmit = async e => {
+  e.preventDefault(); addDate();
+  const btn = $('set').querySelector('.main'); btn.disabled = true;
+  try {
+    const r = await api('settings', { code, settings: { enabled: setForm.enabled.checked, allowOut: setForm.allowOut.checked, open: setForm.open.value, close: setForm.close.value, dates } });
+    data.settings = r.settings; showState(); $('set').close();
+  } catch (err) { $('set').querySelector('.msg').textContent = err.message; }
+  btn.disabled = false;
+};
+
+/* ---------- แก้ไข / ลบ ---------- */
+let editing = null;
+const form = $('edit').elements;
+function statusOptions(pick) {
+  const list = ['ปกติ', form.type.value === 'in' ? 'สาย' : 'กลับก่อนเวลา'];
+  const auto = form.type.value === 'in' ? form.time.value > data.lateAfter : form.time.value < data.leaveBefore;
+  form.status.replaceChildren(...list.map(x => new Option(x, x)));
+  form.status.value = pick || list[auto ? 1 : 0];
+}
+function confirmDelete(on) { $('sure').hidden = !on; $('acts').hidden = on; }
+function openEdit(r, key) {
+  const s = r[key];
+  editing = { file: s.photo, date: data.date };
+  $('bigImg').hidden = !cache[s.photo]; $('bigImg').src = cache[s.photo] || '';
+  $('bigWho').textContent = r.name;
+  form.type.value = key; form.time.value = s.time;
+  statusOptions(s.late ? 'สาย' : s.early ? 'กลับก่อนเวลา' : 'ปกติ');
+  $('big').querySelector('.msg').textContent = ''; confirmDelete(false);
+  $('big').showModal();
+}
+async function change(action, extra) {
+  const btns = $('big').querySelectorAll('button'), msg = $('big').querySelector('.msg');
+  btns.forEach(b => b.disabled = true); msg.textContent = '';
+  try {
+    const res = await api(action, { code, ...editing, ...extra });
+    $('big').close();
+    await load();
+    if (res.photo === false) $('err').textContent = 'ลบเวลาแล้ว แต่ลบรูปไม่ได้ กรุณาลบรูปในโฟลเดอร์ Google Drive';
+  } catch (e) { msg.textContent = e.message; confirmDelete(false); }
+  btns.forEach(b => b.disabled = false);
+}
+form.type.onchange = form.time.onchange = () => statusOptions();
+$('edit').onsubmit = e => { e.preventDefault(); change('edit', { type: form.type.value, time: form.time.value, status: form.status.value }); };
+$('close').onclick = () => $('big').close();
+$('del').onclick = () => { confirmDelete(true); $('keep').focus(); };
+$('keep').onclick = () => confirmDelete(false);
+$('yes').onclick = () => change('remove');
+
+function line(r) {
+  const row = el('div', 'row'), who = el('div');
+  who.append(el('b', '', r.name));
+  if (r.major) who.append(el('small', '', r.major));
+  if (r.mentor) who.append(el('small', '', 'ครูพี่เลี้ยง ' + r.mentor));
+  if (r.self) who.append(el('small', 'warn', 'ลงทะเบียนชื่อเอง ควรตรวจสอบ'));
+  row.append(who, el('div', 'st s-' + state(r), label(r)), shot(r, 'in', 'มา'), shot(r, 'out', 'กลับ'));
+  return row;
 }
 
 function draw() {
   if (!data) return;
   const rows = scope();
   $('tiles').replaceChildren(...KINDS.map(([k, t]) => {
-    const b = el('button', 'tile'); b.type = 'button'; b.setAttribute('aria-pressed', k === kind);
+    const b = el('button', 'tile t-' + k); b.type = 'button'; b.setAttribute('aria-pressed', k === kind);
     b.append(el('b', '', rows.filter(r => fits(r, k)).length), t);
     b.onclick = () => { kind = k; draw(); };
     return b;
   }));
-  const list = rows.filter(r => fits(r, kind)).map(r => {
-    const row = el('div', 'row'), who = el('div');
-    who.append(el('b', '', r.name), el('small', '', [r.inst, r.major].filter(Boolean).join(' · ')));
-    if (r.mentor) who.append(el('small', '', 'ครูพี่เลี้ยง ' + r.mentor));
-    if (r.self) who.append(el('small', 's-late', 'ลงทะเบียนชื่อเอง ควรตรวจสอบ'));
-    row.append(who, el('div', 'st s-' + state(r), label(r)), shot(r, 'in', 'มา'), shot(r, 'out', 'กลับ'));
-    return row;
+  const groups = new Map();
+  rows.filter(r => fits(r, kind)).forEach(r => groups.has(r.inst) ? groups.get(r.inst).push(r) : groups.set(r.inst, [r]));
+  const cards = [...groups].map(([inst, list]) => {
+    const card = el('section', 'card group'), h = el('h2', '', inst);
+    h.append(el('small', '', list.length + ' คน'));
+    card.append(h, ...list.map(line));
+    return card;
   });
-  $('list').replaceChildren(...(list.length ? list : [el('p', 'note', 'ไม่มีรายชื่อตามเงื่อนไขนี้')]));
+  $('list').replaceChildren(...(cards.length ? cards : [el('p', 'card note', 'ไม่มีรายชื่อตามเงื่อนไขนี้')]));
 }
 
 async function loadPhotos(date, mine) {
@@ -85,8 +176,8 @@ $('inst').onchange = $('q').oninput = draw;
 $('csv').onclick = () => {
   if (!data) return;
   const q = v => { v = String(v || ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-  const out = [['วันที่', 'ชื่อ-สกุล', 'สถาบัน', 'สาขาวิชา', 'สถานะ', 'เวลามา', 'เวลากลับ'],
-    ...scope().filter(r => fits(r, kind)).map(r => [data.date, r.name, r.inst, r.major, label(r), r.in && r.in.time, r.out && r.out.time])];
+  const out = [['วันที่', 'ชื่อ-สกุล', 'สถาบัน', 'สาขาวิชา', 'สถานะ', 'เวลามา', 'เวลากลับ', 'หมายเหตุ'],
+    ...scope().filter(r => fits(r, kind)).map(r => [data.date, r.name, r.inst, r.major, label(r), r.in && r.in.time, r.out && r.out.time, r.out && r.out.early ? 'กลับก่อนเวลา' : ''])];
   const a = el('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + out.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' }));
   a.download = `ลงเวลา_${data.date}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };

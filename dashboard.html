@@ -1,10 +1,21 @@
 <!DOCTYPE html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap"><link rel="stylesheet" href="style.css">
-<title>ตรวจการลงเวลา นักศึกษาฝึกสอน</title></head>
-<body class="wide">
-<header><div><h1>ตรวจการลงเวลานักศึกษาฝึกสอน</h1><p>สำหรับครูผู้ดูแล โรงเรียนผดุงนารี</p></div></header>
-<main>
-<form class="card" id="login" style="max-width:420px;margin:auto">
+<html lang="th"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="img/icon.png"><link rel="apple-touch-icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@500&family=Sarabun:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css?v=2">
+<title>ตรวจการลงเวลา นักศึกษาฝึกสอน</title>
+</head>
+<body>
+<header class="top"><div><img src="img/logo.png" width="640" height="532" alt="ตราครบ 100 ปี โรงเรียนผดุงนารี"><div><h1>ตรวจการลงเวลานักศึกษาฝึกสอน</h1><p>สำหรับครูผู้ดูแล โรงเรียนผดุงนารี</p></div></div></header>
+<main class="board">
+<form class="card" id="login" style="padding-top:20px">
+  <img src="img/teacher.png" alt="">
   <label>รหัสครู<input id="code" type="password" required autocomplete="current-password"></label>
   <button class="main full">เข้าดูข้อมูล</button><p class="msg" role="alert"></p>
 </form>
@@ -13,13 +24,45 @@
     <label>วันที่<input type="date" id="date" required></label>
     <label>สถาบัน<select id="inst"><option value="">ทุกสถาบัน</option></select></label>
     <label>ค้นหาชื่อ<input type="search" id="q"></label>
-    <button type="button" id="reload">โหลดใหม่</button><button type="button" id="csv">ดาวน์โหลด CSV</button>
+    <button type="button" class="main" id="reload">โหลดใหม่</button><button type="button" id="csv">ดาวน์โหลด CSV</button>
   </div>
+  <div class="status card"><p id="state"></p><button type="button" id="openSet">ตั้งค่าเปิดปิด</button></div>
   <p class="msg" id="err" role="alert" style="margin:0 0 12px"></p>
   <div class="tiles" id="tiles"></div>
-  <div class="card" id="list" aria-live="polite"></div>
+  <div id="list"></div>
 </div>
 </main>
-<dialog id="big"><img alt=""><p style="margin:0 0 12px"></p><form method="dialog"><button class="full">ปิด</button></form></dialog>
-<script src="config.js"></script><script src="dashboard.js"></script>
+<dialog id="set" aria-labelledby="setHead"><form id="setForm">
+  <h2 id="setHead">ตั้งค่าเปิดปิดระบบ</h2>
+  <label class="check"><input type="checkbox" name="enabled">เปิดใช้ระบบตามวันและเวลาด้านล่าง</label>
+  <div class="two">
+    <label>เวลาเปิด<input type="time" name="open" required></label>
+    <label>เวลาปิด<input type="time" name="close" required></label>
+  </div>
+  <label class="check"><input type="checkbox" name="allowOut">ให้ลงเวลากลับได้ด้วย</label>
+  <h3>วันที่เปิด</h3>
+  <ul id="dates"></ul>
+  <div class="add"><input type="date" id="newDate" aria-label="วันที่จะเพิ่ม"><button type="button" id="addDate">เพิ่มวัน</button></div>
+  <p class="msg" role="alert"></p>
+  <div class="two"><button type="button" id="setClose">ยกเลิก</button><button class="main">บันทึก</button></div>
+</form></dialog>
+<dialog id="big" aria-labelledby="bigWho"><form id="edit">
+  <img id="bigImg" alt="รูป selfie">
+  <p id="bigWho" class="who"></p>
+  <div class="two">
+    <label>ประเภท<select name="type"><option value="in">มา</option><option value="out">กลับ</option></select></label>
+    <label>เวลา<input type="time" name="time" required></label>
+  </div>
+  <label>สถานะ<select name="status"></select></label>
+  <p class="msg" role="alert"></p>
+  <div id="acts">
+    <div class="two"><button type="button" id="close">ปิด</button><button class="main" id="save">บันทึกการแก้ไข</button></div>
+    <button type="button" class="link danger" id="del">ลบรายการนี้</button>
+  </div>
+  <div id="sure" hidden>
+    <p class="who">ลบเวลาและรูปนี้ใช่ไหม</p>
+    <div class="two"><button type="button" id="keep">ไม่ลบ</button><button type="button" class="red" id="yes">ลบพร้อมรูป</button></div>
+  </div>
+</form></dialog>
+<script src="config.js?v=2"></script><script src="dashboard.js?v=2"></script>
 </body></html>
