@@ -41,7 +41,7 @@ function doGet() { return json_({ ok: true, service: 'attendance' }); }
 function doPost(e) {
   try {
     const b = JSON.parse(e.postData.contents);
-    const fn = { people: people_, register: register_, checkin: checkin_, day: day_, photos: photos_, edit: edit_, remove: remove_, settings: saveSettings_ }[b.action];
+    const fn = { people: people_, register: register_, checkin: checkin_, day: day_, photos: photos_, edit: edit_, remove: remove_, settings: saveSettings_, toggle: toggle_ }[b.action];
     if (!fn) throw userError_('ไม่รู้จักคำสั่ง');
     if (['people', 'register', 'checkin'].indexOf(b.action) < 0) auth_(b.code);   // นอกจากนี้ต้องใช้รหัสครู
     return json_(Object.assign({ ok: true }, fn(b)));
@@ -102,15 +102,33 @@ function checkin_(b) {
 
 /** ตรวจวันและเวลาเปิดที่เซิร์ฟเวอร์ แก้เวลาเครื่องหรือเรียกตรงก็ข้ามไม่ได้ */
 function assertOpen_(type) {
-  const s = settings_(), now = new Date();
-  const date = Utilities.formatDate(now, TZ, 'yyyy-MM-dd'), hm = Utilities.formatDate(now, TZ, 'HH:mm:ss').slice(0, 5);
-  if (!s.enabled || s.dates.indexOf(date) < 0 || hm < s.open || hm >= s.close) throw userError_('ขณะนี้ระบบปิดรับลงเวลา');
+  const s = settings_();
+  if (!(s.force ? s.force.open : scheduled_(s))) throw userError_('ขณะนี้ระบบปิดรับลงเวลา');
   if (type === 'out' && !s.allowOut) throw userError_('ขณะนี้เปิดให้ลงเฉพาะเวลามา');
 }
 
 function settings_() {
   const saved = prop_('SETTINGS');
-  return saved ? JSON.parse(saved) : DEFAULT_SETTINGS;
+  const s = Object.assign({}, saved ? JSON.parse(saved) : DEFAULT_SETTINGS);
+  if (s.force && s.force.date !== Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd')) delete s.force;   // ปุ่มเปิด/ปิดมีผลเฉพาะวันที่กด
+  return s;
+}
+
+/** ตอนนี้อยู่ในวันและเวลาเปิดตามตารางหรือไม่ */
+function scheduled_(s) {
+  const now = new Date(), hm = Utilities.formatDate(now, TZ, 'HH:mm:ss').slice(0, 5);
+  return s.enabled && s.dates.indexOf(Utilities.formatDate(now, TZ, 'yyyy-MM-dd')) >= 0 && hm >= s.open && hm < s.close;
+}
+
+/** ครูกดเปิดหรือปิดเดี๋ยวนี้ ถ้าตรงกับตารางอยู่แล้วให้กลับไปใช้ตาราง */
+function toggle_(b) {
+  return locked_(function () {
+    const s = settings_(), open = b.open === true;
+    delete s.force;
+    if (open !== scheduled_(s)) s.force = { date: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), open: open };
+    PropertiesService.getScriptProperties().setProperty('SETTINGS', JSON.stringify(s));
+    return { now: Date.now(), settings: s };
+  });
 }
 
 function assertNotLogged_(date, id, type) {
@@ -152,6 +170,8 @@ function saveSettings_(b) {
   if (!hm.test(s.open) || !hm.test(s.close) || s.open >= s.close) throw userError_('เวลาเปิดต้องมาก่อนเวลาปิด');
   const dates = (Array.isArray(s.dates) ? s.dates : []).filter(function (d, i, a) { return /^\d{4}-\d{2}-\d{2}$/.test(d) && a.indexOf(d) === i; }).sort().slice(0, 200);
   const out = { enabled: !!s.enabled, dates: dates, open: s.open, close: s.close, allowOut: !!s.allowOut };
+  const force = settings_().force;
+  if (force && !(force.open && !out.enabled)) out.force = force;   // คงปุ่มเปิด/ปิดของวันนี้ไว้ เว้นแต่ครูปิดทั้งระบบ
   PropertiesService.getScriptProperties().setProperty('SETTINGS', JSON.stringify(out));
   return { settings: out };
 }
