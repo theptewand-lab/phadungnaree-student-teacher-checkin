@@ -8,6 +8,7 @@ const show = id => {
   view = id;
   if (settings && !isOpen && (id === 'pick' || id === 'reg')) id = 'closed';
   ['loading', 'closed', 'pick', 'reg', 'shoot', 'done'].forEach(x => $(x).hidden = x !== id);
+  $('teacher').hidden = !settings || !['pick', 'closed'].includes(id);
   $('hero').hidden = small.matches && !['pick', 'closed', 'loading'].includes(id);   // บนมือถือให้กล้องอยู่บนสุด ไม่ต้องเลื่อน
   scrollTo(0, 0);
 };
@@ -16,11 +17,11 @@ function tick() {
   $('today').textContent = f({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $('now').textContent = f({ hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.';
   if (!settings) return;
-  const [date, hm] = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }).format(d).split(' ');
-  const s = settings, open = s.enabled && s.dates.includes(date) && hm >= s.open && hm < s.close;
+  const s = settings, { date, hm, force, open } = openState(s, +d);
   if (open === isOpen) return;
   isOpen = open;
-  const next = s.enabled ? s.dates.filter(x => x > date || (x === date && hm < s.close)) : [];
+  $('teacher').textContent = open ? 'สำหรับครู: ปิดรับลงเวลา' : 'สำหรับครู: เปิดรับลงเวลา';
+  const next = s.enabled ? s.dates.filter(x => x > date || (x === date && hm < s.close && force !== false)) : [];
   const rows = next.slice(0, 5).map(x => {
     const p = document.createElement('p');
     p.className = 'slot';
@@ -86,6 +87,31 @@ async function startCam() {
       : 'เปิดกล้องไม่ได้ หากเปิดจาก LINE หรือ Facebook ให้เปิดลิงก์นี้ใน Safari หรือ Chrome แทน');
   }
 }
+
+/* ---------- ปุ่มเปิด/ปิดของครู ---------- */
+let want = false;
+$('teacher').onclick = () => {
+  want = !isOpen;
+  $('gateHead').textContent = want ? 'เปิดรับลงเวลาตอนนี้' : 'ปิดรับลงเวลาตอนนี้';
+  $('gateText').textContent = want ? openState(settings, Date.now() + offset).plan ? `เปิดต่อถึง ${settings.close} น. ตามตาราง` : 'เปิดไว้จนกว่าครูจะกดปิด หรือสิ้นวันนี้' : 'นักศึกษาจะลงเวลาไม่ได้จนกว่าจะเปิดอีกครั้ง หรือถึงรอบถัดไปตามตาราง';
+  $('gateOk').textContent = want ? 'เปิดรับ' : 'ปิดรับ';
+  $('code').value = ''; $('gate').querySelector('.msg').textContent = '';
+  $('gate').showModal(); $('code').focus();
+};
+$('gateNo').onclick = () => $('gate').close();
+$('gate').onclose = () => $('code').value = '';   // ไม่เก็บรหัสครูไว้ในเครื่องนักศึกษา
+$('gateForm').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('gateOk'), text = btn.textContent, msg = $('gate').querySelector('.msg');
+  btn.disabled = true; btn.textContent = 'กำลังตรวจรหัส…'; msg.textContent = '';
+  try {
+    const r = await api('toggle', { code: $('code').value.trim(), open: want });
+    settings = r.settings; offset = r.now - Date.now(); isOpen = null; tick();
+    $('gate').close();
+  } catch (err) { msg.textContent = err.message; $('code').select(); }
+  btn.disabled = false; btn.textContent = text;
+};
+$('check').onclick = async () => { $('check').disabled = true; await load(); $('check').disabled = false; };
 
 $('retry').onclick = () => { $('retry').hidden = true; $('loadText').textContent = 'กำลังโหลดรายชื่อ…'; load(); };
 $('inst').onchange = fillPeople;

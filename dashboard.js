@@ -51,11 +51,13 @@ let dates = [];
 const setForm = $('setForm').elements;
 const thai = d => new Intl.DateTimeFormat('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(d));
 function showState() {
-  const s = data.settings, today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
+  const s = data.settings, { date: today, force, open } = openState(s, Date.now());
   const next = s.dates.filter(d => d >= today);
-  $('state').textContent = !s.enabled ? 'ระบบปิดอยู่ นักศึกษาลงเวลาไม่ได้'
+  $('flip').textContent = open ? 'ปิดรับตอนนี้' : 'เปิดรับตอนนี้';
+  const plan = !s.enabled ? 'ระบบปิดอยู่ นักศึกษาลงเวลาไม่ได้'
     : !next.length ? 'ไม่มีวันเปิดที่จะถึง นักศึกษาลงเวลาไม่ได้'
     : `เปิด${s.allowOut ? '' : 'เฉพาะเวลามา'} ${s.open}–${s.close} น. วันที่ ${next.slice(0, 4).map(thai).join(', ')}${next.length > 4 ? ` และอีก ${next.length - 4} วัน` : ''}`;
+  $('state').textContent = force === null ? plan : force ? 'ครูเปิดรับลงเวลาอยู่ จนกว่าจะกดปิดหรือสิ้นวันนี้' : 'ครูปิดรับลงเวลาวันนี้แล้ว';
 }
 function drawDates() {
   $('dates').replaceChildren(...dates.map(d => {
@@ -79,6 +81,14 @@ $('openSet').onclick = () => {
   dates = [...s.dates]; drawDates(); $('set').querySelector('.msg').textContent = '';
   $('set').showModal();
 };
+$('flip').onclick = async () => {
+  if (!data) return;
+  $('flip').disabled = true; $('err').textContent = '';
+  try { data.settings = (await api('toggle', { code, open: !openState(data.settings, Date.now()).open })).settings; }
+  catch (e) { $('err').textContent = e.message; }
+  showState(); $('flip').disabled = false;
+};
+setInterval(() => { if (data) showState(); }, 15000);   // ปุ่มเปลี่ยนตามเวลาในตาราง
 $('setClose').onclick = () => $('set').close();
 $('setForm').onsubmit = async e => {
   e.preventDefault(); addDate();

@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon.png"><link rel="apple-touch-icon" href="img/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@500&family=Sarabun:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="ลงเวลาฝึกสอน">
 <title>ลงเวลานักศึกษาฝึกสอน โรงเรียนผดุงนารี</title>
@@ -30,6 +30,7 @@
 <section class="card closed" id="closed" hidden>
   <h2>ขณะนี้ระบบปิดรับลงเวลา</h2>
   <div id="when"></div>
+  <button type="button" id="check" style="margin-top:14px">ตรวจอีกครั้ง</button>
 </section>
 
 <form class="card" id="pick" hidden>
@@ -68,7 +69,15 @@
   <img src="img/yay.png" alt=""><p id="doneWho" class="who" style="margin:0"></p><strong id="doneTime"></strong><p id="doneText"></p>
   <button type="button" id="finish">กลับหน้าแรก</button>
 </section>
+<button type="button" class="link" id="teacher" hidden></button>
 </div>
 </main>
-<script src="config.js?v=2"></script><script src="app.js?v=2"></script>
+<dialog id="gate" aria-labelledby="gateHead"><form id="gateForm" class="gate">
+  <h2 id="gateHead"></h2>
+  <p id="gateText"></p>
+  <label>รหัสครู<input id="code" type="password" required autocomplete="off"></label>
+  <p class="msg" role="alert"></p>
+  <div class="two"><button type="button" id="gateNo">ยกเลิก</button><button class="main" id="gateOk"></button></div>
+</form></dialog>
+<script src="config.js?v=3"></script><script src="app.js?v=3"></script>
 </body></html>

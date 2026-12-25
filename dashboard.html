@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon.png"><link rel="apple-touch-icon" href="img/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@500&family=Sarabun:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <title>ตรวจการลงเวลา นักศึกษาฝึกสอน</title>
 </head>
 <body>
@@ -26,7 +26,7 @@
     <label>ค้นหาชื่อ<input type="search" id="q"></label>
     <button type="button" class="main" id="reload">โหลดใหม่</button><button type="button" id="csv">ดาวน์โหลด CSV</button>
   </div>
-  <div class="status card"><p id="state"></p><button type="button" id="openSet">ตั้งค่าเปิดปิด</button></div>
+  <div class="status card"><p id="state"></p><div class="acts"><button type="button" class="main" id="flip"></button><button type="button" id="openSet">ตั้งค่าเปิดปิด</button></div></div>
   <p class="msg" id="err" role="alert" style="margin:0 0 12px"></p>
   <div class="tiles" id="tiles"></div>
   <div id="list"></div>
@@ -64,5 +64,5 @@
     <div class="two"><button type="button" id="keep">ไม่ลบ</button><button type="button" class="red" id="yes">ลบพร้อมรูป</button></div>
   </div>
 </form></dialog>
-<script src="config.js?v=2"></script><script src="dashboard.js?v=2"></script>
+<script src="config.js?v=3"></script><script src="dashboard.js?v=3"></script>
 </body></html>

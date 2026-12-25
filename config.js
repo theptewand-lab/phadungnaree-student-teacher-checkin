@@ -12,3 +12,11 @@ window.api = async function (action, data) {
   if (!res.ok) throw new Error(res.error);
   return res;
 };
+
+// สถานะเปิดปิด ณ เวลา ms: ปุ่มเปิด/ปิดของครู (force) มีผลเหนือตารางเฉพาะวันที่กด
+window.openState = function (s, ms) {
+  const [date, hm] = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }).format(new Date(ms)).split(' ');
+  const force = s.force && s.force.date === date ? s.force.open : null;
+  const plan = s.enabled && s.dates.includes(date) && hm >= s.open && hm < s.close;   // ตามตาราง
+  return { date, hm, force, plan, open: force === null ? plan : force };
+};
