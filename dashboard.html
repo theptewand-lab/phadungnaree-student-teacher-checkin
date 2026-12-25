@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap"><link rel="stylesheet" href="style.css">
+<title>ตรวจการลงเวลา นักศึกษาฝึกสอน</title></head>
+<body class="wide">
+<header><div><h1>ตรวจการลงเวลานักศึกษาฝึกสอน</h1><p>สำหรับครูผู้ดูแล โรงเรียนผดุงนารี</p></div></header>
+<main>
+<form class="card" id="login" style="max-width:420px;margin:auto">
+  <label>รหัสครู<input id="code" type="password" required autocomplete="current-password"></label>
+  <button class="main full">เข้าดูข้อมูล</button><p class="msg" role="alert"></p>
+</form>
+<div id="app" hidden>
+  <div class="card bar">
+    <label>วันที่<input type="date" id="date" required></label>
+    <label>สถาบัน<select id="inst"><option value="">ทุกสถาบัน</option></select></label>
+    <label>ค้นหาชื่อ<input type="search" id="q"></label>
+    <button type="button" id="reload">โหลดใหม่</button><button type="button" id="csv">ดาวน์โหลด CSV</button>
+  </div>
+  <p class="msg" id="err" role="alert" style="margin:0 0 12px"></p>
+  <div class="tiles" id="tiles"></div>
+  <div class="card" id="list" aria-live="polite"></div>
+</div>
+</main>
+<dialog id="big"><img alt=""><p style="margin:0 0 12px"></p><form method="dialog"><button class="full">ปิด</button></form></dialog>
+<script src="config.js"></script><script src="dashboard.js"></script>
+</body></html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap"><link rel="stylesheet" href="style.css">
+<title>ลงเวลานักศึกษาฝึกสอน โรงเรียนผดุงนารี</title></head>
+<body>
+<header><div><h1>ลงเวลานักศึกษาฝึกประสบการณ์วิชาชีพครู</h1><p>ศูนย์ฝึกประสบการณ์วิชาชีพครู โรงเรียนผดุงนารี</p></div></header>
+<main>
+<form class="card" id="pick">
+  <label>สถาบัน<select id="inst" required disabled><option value="">กำลังโหลด…</option></select></label>
+  <label>ชื่อ-สกุล<select id="person" required disabled><option value="">เลือกสถาบันก่อน</option></select></label>
+  <fieldset><legend>ลงเวลา</legend><div class="two">
+    <label class="pick"><input type="radio" name="type" value="in" required><span>มาถึงโรงเรียน</span></label>
+    <label class="pick"><input type="radio" name="type" value="out"><span>กลับ</span></label>
+  </div></fieldset>
+  <button class="main full" id="open">เปิดกล้องถ่าย selfie</button>
+  <p class="msg" role="alert"></p>
+  <button type="button" class="link" id="toReg">ไม่พบชื่อ ลงทะเบียนใหม่</button>
+  <p class="note">รูปและเวลาจะส่งให้ครูผู้ดูแลใช้ตรวจการมาปฏิบัติงานเท่านั้น</p>
+</form>
+
+<form class="card" id="reg" hidden>
+  <h2 style="margin:0 0 12px;font-size:20px">ลงทะเบียนชื่อใหม่</h2>
+  <label>คำนำหน้า<select name="title" required><option value="">เลือก</option><option>นาย</option><option>นางสาว</option><option>นาง</option></select></label>
+  <label>ชื่อ-สกุล (ไม่ต้องใส่คำนำหน้า)<input name="name" required maxlength="80" autocomplete="name"></label>
+  <label>สถาบัน<input name="inst" required maxlength="100" list="insts"></label><datalist id="insts"></datalist>
+  <label>สาขาวิชา<input name="major" required maxlength="80"></label>
+  <div class="two"><button type="button" id="regBack">ย้อนกลับ</button><button class="main">ลงทะเบียน</button></div>
+  <p class="msg" role="alert"></p>
+</form>
+
+<section class="card" id="shoot" hidden>
+  <p id="who" style="margin:0 0 12px;font-weight:600;text-align:center"></p>
+  <div class="cam"><video id="video" autoplay playsinline muted></video><img id="shot" alt="รูปที่ถ่าย" hidden></div>
+  <div class="two" id="live"><button type="button" id="cancel">ยกเลิก</button><button type="button" class="main" id="snap" disabled>ถ่ายรูป</button></div>
+  <div class="two" id="review" hidden><button type="button" id="again">ถ่ายใหม่</button><button type="button" class="main" id="send">ยืนยันลงเวลา</button></div>
+  <p class="msg" role="alert"></p>
+</section>
+
+<section class="card done" id="done" hidden aria-live="polite">
+  <p id="doneWho" style="margin:0"></p><strong id="doneTime"></strong><p id="doneText"></p>
+  <button type="button" id="finish">กลับหน้าแรก</button>
+</section>
+</main>
+<script src="config.js"></script><script src="app.js"></script>
+</body></html>
