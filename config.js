@@ -1,5 +1,5 @@
 // วาง URL ของ Apps Script Web App (ลงท้ายด้วย /exec) ระหว่างเครื่องหมายคำพูด
-window.API_URL = '';
+window.API_URL = 'https://script.google.com/macros/s/AKfycbx-OKbyjqeUKX-3iqL0TagmxLId_UJLWcSR7QoZoSruamJB6PsFAyF3QVo3u4-VxlUZ/exec';
 
 window.api = async function (action, data) {
   if (!window.API_URL) throw new Error('ยังไม่ได้เชื่อมต่อระบบหลังบ้าน (config.js)');
