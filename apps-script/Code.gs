@@ -11,7 +11,8 @@ const DEFAULT_SETTINGS = { enabled: true, dates: ['2026-12-28', '2026-12-30'], o
 const MAX_PHOTO_CHARS = 90000;       // จำกัดขนาดรูป (~65 KB)
 const MAX_PEOPLE = 400;
 const T_PEOPLE = 'รายชื่อ', T_LOG = 'ลงเวลา';
-const H_PEOPLE = ['รหัส', 'คำนำหน้า', 'ชื่อ-สกุล', 'สถาบัน', 'สาขาวิชา', 'กลุ่มสาระ/งาน', 'ครูพี่เลี้ยง', 'ที่มา', 'ใช้งาน'];
+const H_PEOPLE = ['รหัส', 'คำนำหน้า', 'ชื่อ-สกุล', 'สถาบัน', 'สาขาวิชา', 'กลุ่มสาระ/งาน', 'ครูพี่เลี้ยง', 'ใช้งาน'];
+const SELF = 'ใช่ (ลงทะเบียนเอง)';   // ครูเปลี่ยนเป็น "ใช่" เมื่อตรวจแล้ว หรือ "ไม่" เพื่อซ่อน
 const H_LOG = ['วันที่', 'เวลา', 'รหัส', 'ชื่อ-สกุล', 'สถาบัน', 'ประเภท', 'สถานะ', 'ไฟล์รูป', 'ครูแก้ไขล่าสุด'];
 
 /** รันครั้งเดียวตอนติดตั้ง: สร้างชีทลงเวลา โฟลเดอร์รูป รายชื่อ และรหัสครู */
@@ -68,7 +69,7 @@ function register_(b) {
     if (dup) throw userError_('มีชื่อนี้ในระบบแล้ว (' + dup.inst + ') กรุณาเลือกจากรายชื่อ หรือติดต่อครูผู้ดูแล');
     if (all.length >= MAX_PEOPLE) throw userError_('รายชื่อเต็ม กรุณาติดต่อครูผู้ดูแล');
     const id = newId_();
-    append_(sheet_(T_PEOPLE), [[id, title, name, inst, major, '', '', 'ลงทะเบียนเอง', 'ใช่']]);
+    addRow_(T_PEOPLE, { 'รหัส': id, 'คำนำหน้า': title, 'ชื่อ-สกุล': name, 'สถาบัน': inst, 'สาขาวิชา': major, 'ใช้งาน': SELF });
     return { person: { id: id, name: title + name, inst: inst } };
   });
 }
@@ -93,7 +94,7 @@ function checkin_(b) {
       assertNotLogged_(date, who.id, type);
       const hm = time.slice(0, 5);
       const status = type === 'มา' ? (hm > LATE_AFTER ? 'สาย' : 'ปกติ') : (hm < LEAVE_BEFORE ? 'กลับก่อนเวลา' : 'ปกติ');
-      append_(sheet_(T_LOG), [[date, time, who.id, who.title + who.name, who.inst, type, status, file.getId(), '']]);
+      addRow_(T_LOG, { 'วันที่': date, 'เวลา': time, 'รหัส': who.id, 'ชื่อ-สกุล': who.title + who.name, 'สถาบัน': who.inst, 'ประเภท': type, 'สถานะ': status, 'ไฟล์รูป': file.getId() });
       return { date: date, time: time, type: type, status: status };
     });
   } catch (err) { file.setTrashed(true); throw err; }
@@ -126,7 +127,7 @@ function day_(b) {
   const rows = readPeople_().filter(function (x) {
     return x.active || log.some(function (r) { return r.id === x.id; });
   }).map(function (x) {
-    return byId[x.id] = { id: x.id, name: x.title + x.name, inst: x.inst, major: x.major, mentor: x.mentor, self: x.origin === 'ลงทะเบียนเอง',
+    return byId[x.id] = { id: x.id, name: x.title + x.name, inst: x.inst, major: x.major, mentor: x.mentor, self: x.self,
       leave: leaveFor_(leave, x.name), in: null, out: null };
   });
   log.forEach(function (r) {
@@ -162,13 +163,11 @@ function edit_(b) {
   const allowed = type === 'มา' ? ['ปกติ', 'สาย'] : ['ปกติ', 'กลับก่อนเวลา'];
   if (allowed.indexOf(b.status) < 0) throw userError_('สถานะไม่ถูกต้อง');
   return locked_(function () {
-    const sh = sheet_(T_LOG), row = logRow_(sh, b), old = sh.getRange(row, 1, 1, H_LOG.length).getValues()[0];
-    if (old[5] !== type) assertNotLogged_(b.date, String(old[2]), type);
-    old[0] = ymd_(old[0]); old[1] = time + ':00'; old[5] = type; old[6] = b.status;
-    old[8] = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
-    sh.getRange(1, H_LOG.length).setValue(H_LOG[8]);
-    sh.getRange(row, 1, 1, H_LOG.length).setNumberFormat('@').setValues([old]);
-    SpreadsheetApp.flush();
+    const row = logRow_(b);
+    if (row['ประเภท'] !== type) assertNotLogged_(b.date, String(row['รหัส']), type);
+    Object.assign(row, { 'วันที่': b.date, 'เวลา': time + ':00', 'ประเภท': type, 'สถานะ': b.status,
+      'ครูแก้ไขล่าสุด': Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd') });
+    writeRows_(T_LOG, row._row, [row]);
     return {};
   });
 }
@@ -176,8 +175,8 @@ function edit_(b) {
 /** ลบรายการลงเวลาและย้ายรูปลงถังขยะ Drive (กู้คืนได้ 30 วัน) */
 function remove_(b) {
   return locked_(function () {
-    const sh = sheet_(T_LOG);
-    sh.deleteRow(logRow_(sh, b));
+    const row = logRow_(b);
+    sheet_(T_LOG).deleteRow(row._row);
     SpreadsheetApp.flush();
     try { DriveApp.getFileById(b.file).setTrashed(true); return { photo: true }; }
     catch (err) { console.error('ลบรูปไม่ได้: ' + err); return { photo: false }; }
@@ -185,10 +184,10 @@ function remove_(b) {
 }
 
 /** หาแถวจากวันที่และไฟล์รูป ซึ่งไม่ซ้ำกันในแต่ละรายการ */
-function logRow_(sh, b) {
-  const v = sh.getDataRange().getValues();
-  for (let i = 1; i < v.length; i++) if (b.file && v[i][7] === b.file && ymd_(v[i][0]) === b.date) return i + 1;
-  throw userError_('ไม่พบรายการนี้ อาจถูกลบไปแล้ว กรุณาโหลดใหม่');
+function logRow_(b) {
+  const row = table_(T_LOG).filter(function (r) { return b.file && r['ไฟล์รูป'] === b.file && ymd_(r['วันที่']) === b.date; })[0];
+  if (!row) throw userError_('ไม่พบรายการนี้ อาจถูกลบไปแล้ว กรุณาโหลดใหม่');
+  return row;
 }
 
 function auth_(code) {
@@ -206,32 +205,35 @@ function autoSync_() {
 
 /**
  * ปรับแท็บ "รายชื่อ" ให้ตรงกับชีทต้นทาง โดยคงรหัสเดิมไว้ บันทึกลงเวลาเก่าจึงไม่หลุด
- * คนที่ไม่มีในชีทต้นทางจะถูกซ่อน คนที่ลงทะเบียนเองและคนที่ครูใส่ "ไม่" จะไม่ถูกแตะ
+ * คนที่ไม่มีในชีทต้นทางจะถูกซ่อน คนที่ลงทะเบียนเองหรือที่ครูเพิ่มเอง และคนที่ครูใส่ "ไม่" จะไม่ถูกแตะ
  */
 function syncRoster_() {
   const src = readRoster_();
   if (src.length < 5) throw new Error('ชีทต้นทางมีรายชื่อน้อยผิดปกติ');
-  const sh = sheet_(T_PEOPLE), all = sh.getDataRange().getValues();
-  const old = all.slice(1).filter(function (r) { return r[0]; }), used = {};
+  const all = table_(T_PEOPLE), old = all.filter(function (r) { return r['รหัส']; }), used = {};
+  const before = prop_('SYNCED_IDS');   // รหัสที่มาจากชีทต้นทางครั้งก่อน
   const take = function (test) {
-    const r = old.filter(function (r) { return !used[r[0]] && test(r); })[0];
-    if (r) used[r[0]] = true;
+    const r = old.filter(function (r) { return !used[r['รหัส']] && test(String(r['ชื่อ-สกุล'])); })[0];
+    if (r) used[r['รหัส']] = true;
     return r;
   };
-  src.forEach(function (x) { x.old = take(function (r) { return r[2] === x.name; }); });      // ชื่อตรงกันก่อน
-  src.forEach(function (x) { if (!x.old) x.old = take(function (r) { return similar_(String(r[2]), x.name); }); });
+  src.forEach(function (x) { x.old = take(function (n) { return n === x.name; }); });      // ชื่อตรงกันก่อน
+  src.forEach(function (x) { if (!x.old) x.old = take(function (n) { return similar_(n, x.name); }); });
   const rows = src.map(function (x) {
-    const o = x.old || [];
-    return [o[0] || newId_(), x.title, x.name, x.inst, o[4] || '', o[5] || '', o[6] || '', 'ชีทรายชื่อ', o[8] === 'ไม่' ? 'ไม่' : 'ใช่'];
+    const o = x.old || {};
+    return Object.assign({}, o, { 'รหัส': o['รหัส'] || newId_(), 'คำนำหน้า': x.title, 'ชื่อ-สกุล': x.name, 'สถาบัน': x.inst,
+      'ใช้งาน': o['ใช้งาน'] === 'ไม่' ? 'ไม่' : 'ใช่' });
   });
+  const ids = rows.map(function (r) { return r['รหัส']; }).join(',');
   old.forEach(function (r) {
-    if (used[r[0]]) return;
-    const keep = r[7] === 'ลงทะเบียนเอง' || r[8] === 'ไม่';
-    rows.push(r.slice(0, 8).concat(keep ? r[8] : 'ไม่มีในชีทรายชื่อ'));
+    if (used[r['รหัส']]) return;
+    const fromSource = before === null ? r['ใช้งาน'] !== SELF : before.split(',').indexOf(String(r['รหัส'])) >= 0;
+    if (fromSource && r['ใช้งาน'] !== 'ไม่') r['ใช้งาน'] = 'ไม่มีในชีทรายชื่อ';
+    rows.push(r);
   });
-  while (rows.length < all.length - 1) rows.push(H_PEOPLE.map(function () { return ''; }));
-  sh.getRange(2, 1, rows.length, H_PEOPLE.length).setNumberFormat('@').setValues(rows);
-  SpreadsheetApp.flush();
+  while (rows.length < all.length) rows.push({});
+  writeRows_(T_PEOPLE, 2, rows);
+  PropertiesService.getScriptProperties().setProperty('SYNCED_IDS', ids);
 }
 
 function readRoster_() {
@@ -289,16 +291,42 @@ function similar_(a, b) {
 function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k); }
 function sheet_(name) { return SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName(name); }
 function readPeople_() {
-  return sheet_(T_PEOPLE).getDataRange().getValues().slice(1).filter(function (r) { return r[0]; }).map(function (r) {
-    return { id: String(r[0]), title: r[1], name: String(r[2]), inst: r[3], major: r[4], mentor: r[6], origin: r[7], active: r[8] === 'ใช่' };
+  return table_(T_PEOPLE).filter(function (r) { return r['รหัส']; }).map(function (r) {
+    const use = r['ใช้งาน'];
+    return { id: String(r['รหัส']), title: r['คำนำหน้า'] || '', name: String(r['ชื่อ-สกุล']), inst: r['สถาบัน'] || '', major: r['สาขาวิชา'] || '',
+      mentor: r['ครูพี่เลี้ยง'] || '', self: use === SELF, active: use === undefined || use === 'ใช่' || use === SELF };
   });
 }
 function activePeople_() { return readPeople_().filter(function (x) { return x.active; }); }
 function readLog_(date) {
-  return sheet_(T_LOG).getDataRange().getValues().slice(1).filter(function (r) { return ymd_(r[0]) === date; }).map(function (r) {
-    return { time: String(r[1]), id: String(r[2]), type: r[5], status: r[6], file: r[7], edited: !!r[8] };
+  return table_(T_LOG).filter(function (r) { return ymd_(r['วันที่']) === date; }).map(function (r) {
+    return { time: String(r['เวลา']), id: String(r['รหัส']), type: r['ประเภท'], status: r['สถานะ'], file: r['ไฟล์รูป'], edited: !!r['ครูแก้ไขล่าสุด'] };
   });
 }
+
+/* อ่าน/เขียนตามชื่อหัวคอลัมน์ ครูจึงย้าย ลบ หรือเพิ่มคอลัมน์ในชีทได้ */
+function head_(sh) { return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); }); }
+function table_(name) {
+  const v = sheet_(name).getDataRange().getValues(), head = v[0].map(function (h) { return String(h).trim(); });
+  return v.slice(1).map(function (r, i) {
+    const o = {};
+    head.forEach(function (h, c) { if (h) o[h] = r[c]; });
+    Object.defineProperty(o, '_row', { value: i + 2 });
+    return o;
+  });
+}
+function writeRows_(name, row, objs) {
+  const need = name === T_PEOPLE ? ['รหัส', 'คำนำหน้า', 'ชื่อ-สกุล', 'สถาบัน', 'ใช้งาน'] : ['วันที่', 'เวลา', 'รหัส', 'ประเภท', 'สถานะ', 'ไฟล์รูป'];
+  const sh = sheet_(name), head = head_(sh);
+  need.concat(objs[0]['ครูแก้ไขล่าสุด'] ? ['ครูแก้ไขล่าสุด'] : []).forEach(function (h) {
+    if (head.indexOf(h) < 0) { head.push(h); sh.getRange(1, head.length).setValue(h); }
+  });
+  sh.getRange(row, 1, objs.length, head.length).setNumberFormat('@').setValues(objs.map(function (o) {
+    return head.map(function (h) { return o[h] === undefined ? '' : o[h]; });
+  }));
+  SpreadsheetApp.flush();
+}
+function addRow_(name, obj) { writeRows_(name, sheet_(name).getLastRow() + 1, [obj]); }
 /** เขียนเป็นข้อความล้วน กันชีทแปลงวันที่และกันสูตรแฝง */
 function append_(sh, rows) {
   if (!rows.length) return;
